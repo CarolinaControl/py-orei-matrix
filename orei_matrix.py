@@ -135,3 +135,10 @@ async def orei_refresh_status():
 async def startup_sync():
     """Sync status on Home Assistant startup."""
     await orei_refresh_status()
+
+@time_trigger("period(now, 30s)")
+async def periodic_sync():
+    """Check the matrix every 30 s so front-panel and IR remote changes show up."""
+    # skip this round if the last check is still running (e.g. matrix offline)
+    task.unique("orei_periodic_sync", kill_me=True)
+    await orei_refresh_status()

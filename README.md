@@ -13,7 +13,7 @@ This integration allows you to switch inputs/outputs, control power, and sync st
 
 * **Matrix Routing:** Route any of the 8 HDMI inputs to any of the 8 HDMI outputs.
 * **Power Control:** Turn the matrix ON or OFF remotely.
-* **Two-Way Feedback:** Reads the current status of the matrix to keep Home Assistant UI in sync (e.g., if someone uses the physical remote).
+* **Two-Way Feedback:** Checks the matrix every 30 seconds, so changes made with the front-panel buttons or the IR remote show up in Home Assistant within 30 seconds.
 
 ## Prerequisites
 
@@ -45,7 +45,7 @@ The integration exposes the following services you can use in automations:\
 * service `pyscript.orei_refresh_status`: Force a status update from the matrix.
 
 ### Sensors
-The script keeps one sensor per output, `sensor.orei_output_1` to `sensor.orei_output_8`, set to the input that output is showing (for example `input_3`). They are filled in when Home Assistant starts, whenever `pyscript.orei_refresh_status` runs, and right after each `pyscript.orei_set_route`.
+The script keeps one sensor per output, `sensor.orei_output_1` to `sensor.orei_output_8`, set to the input that output is showing (for example `input_3`). They are filled in when Home Assistant starts, every 30 seconds after that, whenever `pyscript.orei_refresh_status` runs, and right after each `pyscript.orei_set_route`.
 
 ### Dashboard Configuration
 
