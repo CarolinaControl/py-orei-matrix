@@ -10,6 +10,13 @@ TIMEOUT = 2  # Seconds
 # Setup Logger
 _LOGGER = logging.getLogger(__name__)
 
+# Pyscript awaits reader.read() by itself, so asyncio.wait_for() was handed
+# bytes and every reply was dropped. This plain-Python helper keeps the timeout.
+@pyscript_compile
+async def _read_reply(reader, timeout):
+    import asyncio
+    return await asyncio.wait_for(reader.read(1024), timeout=timeout)
+
 async def send_command(command_str):
     """
     Opens a connection, sends a command terminated by CR+LF,
@@ -32,7 +39,7 @@ async def send_command(command_str):
 
         # Read response (simple read with timeout)
         try:
-            data = await asyncio.wait_for(reader.read(1024), timeout=TIMEOUT)
+            data = await _read_reply(reader, TIMEOUT)
             response = data.decode('ascii').strip()
             _LOGGER.info(f"Received from OREI Matrix: {response}")
         except asyncio.TimeoutError:

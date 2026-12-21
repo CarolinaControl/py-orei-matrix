@@ -44,6 +44,9 @@ The integration exposes the following services you can use in automations:\
     * `power_state`: "on" or "off"
 * service `pyscript.orei_refresh_status`: Force a status update from the matrix.
 
+### Sensors
+The script keeps one sensor per output, `sensor.orei_output_1` to `sensor.orei_output_8`, set to the input that output is showing (for example `input_3`). They are filled in when Home Assistant starts, whenever `pyscript.orei_refresh_status` runs, and right after each `pyscript.orei_set_route`.
+
 ### Dashboard Configuration
 
 To control the matrix from your Home Assistant dashboard, you can use a **Vertical Stack** containing **Grid Cards**. This creates a clean, remote-like interface for each output.
