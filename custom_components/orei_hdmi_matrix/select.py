@@ -8,7 +8,7 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import INPUT_KEY, OUTPUT_KEY, PORTS
+from .const import INPUT_KEY, OUTPUT_KEY
 from .coordinator import OreiConfigEntry, OreiCoordinator
 from .entity import OreiEntity
 
@@ -21,7 +21,10 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up the source pickers."""
-    async_add_entities(OreiOutputSelect(entry.runtime_data, port) for port in PORTS)
+    coordinator = entry.runtime_data
+    async_add_entities(
+        OreiOutputSelect(coordinator, output) for output in coordinator.outputs
+    )
 
 
 class OreiOutputSelect(OreiEntity, SelectEntity):
@@ -35,17 +38,20 @@ class OreiOutputSelect(OreiEntity, SelectEntity):
         self._attr_translation_key = "output"
         self._attr_name = names.get(OUTPUT_KEY.format(output), f"Output {output}")
         self._attr_options = [
-            names.get(INPUT_KEY.format(port), f"Input {port}") for port in PORTS
+            names.get(INPUT_KEY.format(port), f"Input {port}")
+            for port in coordinator.inputs
         ]
         # The same for everyone, whatever the TVs are called, so that the
         # example dashboard works without editing entity IDs
-        self.entity_id = f"select.orei_hds808_output_{output}"
+        self.entity_id = f"select.orei_hdmi_matrix_output_{output}"
 
     @property
     def current_option(self) -> str | None:
         """Return the name of the current input."""
         source = self.coordinator.data.routes.get(self._output)
-        return None if source is None else self.options[source - 1]
+        if source is None or source > len(self.options):
+            return None
+        return self.options[source - 1]
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

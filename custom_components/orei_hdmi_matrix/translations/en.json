@@ -12,6 +12,14 @@
           "port": "8000 unless you changed it on the matrix."
         }
       },
+      "size": {
+        "title": "Check your matrix",
+        "description": "Found: {model}. Correct the numbers below if they don't match your matrix.",
+        "data": {
+          "inputs": "Number of inputs",
+          "outputs": "Number of outputs"
+        }
+      },
       "names": {
         "title": "Name your sources and TVs",
         "description": "You can change these later with Configure.",
@@ -24,6 +32,14 @@
           "input_6": "Input 6 (source)",
           "input_7": "Input 7 (source)",
           "input_8": "Input 8 (source)",
+          "input_9": "Input 9 (source)",
+          "input_10": "Input 10 (source)",
+          "input_11": "Input 11 (source)",
+          "input_12": "Input 12 (source)",
+          "input_13": "Input 13 (source)",
+          "input_14": "Input 14 (source)",
+          "input_15": "Input 15 (source)",
+          "input_16": "Input 16 (source)",
           "output_1": "Output 1 (TV)",
           "output_2": "Output 2 (TV)",
           "output_3": "Output 3 (TV)",
@@ -31,7 +47,15 @@
           "output_5": "Output 5 (TV)",
           "output_6": "Output 6 (TV)",
           "output_7": "Output 7 (TV)",
-          "output_8": "Output 8 (TV)"
+          "output_8": "Output 8 (TV)",
+          "output_9": "Output 9 (TV)",
+          "output_10": "Output 10 (TV)",
+          "output_11": "Output 11 (TV)",
+          "output_12": "Output 12 (TV)",
+          "output_13": "Output 13 (TV)",
+          "output_14": "Output 14 (TV)",
+          "output_15": "Output 15 (TV)",
+          "output_16": "Output 16 (TV)"
         }
       },
       "reconfigure": {
@@ -49,7 +73,8 @@
     "error": {
       "cannot_connect": "Could not get a reply from the matrix. Check the address, and that it is on and connected to your network.",
       "empty_name": "Enter a name.",
-      "duplicate_name": "Each source needs a different name."
+      "duplicate_name": "Each source needs a different name.",
+      "unknown_matrix": "Something answered at this address, but not like an OREI matrix this integration knows. Check the port, or report your model on GitHub."
     },
     "abort": {
       "already_configured": "This matrix is already set up.",
@@ -70,6 +95,14 @@
           "input_6": "Input 6 (source)",
           "input_7": "Input 7 (source)",
           "input_8": "Input 8 (source)",
+          "input_9": "Input 9 (source)",
+          "input_10": "Input 10 (source)",
+          "input_11": "Input 11 (source)",
+          "input_12": "Input 12 (source)",
+          "input_13": "Input 13 (source)",
+          "input_14": "Input 14 (source)",
+          "input_15": "Input 15 (source)",
+          "input_16": "Input 16 (source)",
           "output_1": "Output 1 (TV)",
           "output_2": "Output 2 (TV)",
           "output_3": "Output 3 (TV)",
@@ -77,12 +110,19 @@
           "output_5": "Output 5 (TV)",
           "output_6": "Output 6 (TV)",
           "output_7": "Output 7 (TV)",
-          "output_8": "Output 8 (TV)"
+          "output_8": "Output 8 (TV)",
+          "output_9": "Output 9 (TV)",
+          "output_10": "Output 10 (TV)",
+          "output_11": "Output 11 (TV)",
+          "output_12": "Output 12 (TV)",
+          "output_13": "Output 13 (TV)",
+          "output_14": "Output 14 (TV)",
+          "output_15": "Output 15 (TV)",
+          "output_16": "Output 16 (TV)"
         }
       }
     },
     "error": {
-      "cannot_connect": "Could not get a reply from the matrix. Check the address, and that it is on and connected to your network.",
       "empty_name": "Enter a name.",
       "duplicate_name": "Each source needs a different name."
     }
@@ -101,11 +141,11 @@
       "fields": {
         "input_id": {
           "name": "Input",
-          "description": "The matrix input, 1 to 8."
+          "description": "The matrix input, starting at 1."
         },
         "output_id": {
           "name": "Output",
-          "description": "The matrix output, 1 to 8. Use 0 for every output, or a list such as [1, 2]."
+          "description": "The matrix output, starting at 1. Use 0 for every output, or a list such as [1, 2]."
         },
         "config_entry_id": {
           "name": "Matrix",

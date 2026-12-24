@@ -32,7 +32,7 @@ class OreiPowerSwitch(OreiEntity, SwitchEntity):
     def __init__(self, coordinator: OreiCoordinator) -> None:
         """Initialize the switch."""
         super().__init__(coordinator, "power")
-        self.entity_id = "switch.orei_hds808_power"
+        self.entity_id = "switch.orei_hdmi_matrix_power"
 
     @property
     def is_on(self) -> bool | None:

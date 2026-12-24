@@ -1,8 +1,10 @@
-# HDMI matrix dashboard for the OREI HDS-808 integration
+# HDMI matrix dashboard for the OREI HDMI Matrix integration
 # Needs button-card from HACS: https://github.com/custom-cards/button-card
 #
 # Source and TV names come from the integration (Settings > Devices & services
-# > OREI HDS-808 > Configure). Here you only pick the icons and colors.
+# > OREI HDMI Matrix > Configure). Here you only pick the icons and colors.
+#
+# Made for up to 8 inputs. Buttons for inputs you don't have stay hidden.
 
 button_card_templates:
   # Icon and color of each matrix input
@@ -18,36 +20,40 @@ button_card_templates:
         7: { icon: mdi:hdmi-port, color: "#64748b" }
         8: { icon: mdi:hdmi-port, color: "#64748b" }
     triggers_update:
-      - select.orei_hds808_output_1
-      - select.orei_hds808_output_2
-      - select.orei_hds808_output_3
-      - select.orei_hds808_output_4
-      - select.orei_hds808_output_5
-      - select.orei_hds808_output_6
-      - select.orei_hds808_output_7
-      - select.orei_hds808_output_8
+      - select.orei_hdmi_matrix_output_1
+      - select.orei_hdmi_matrix_output_2
+      - select.orei_hdmi_matrix_output_3
+      - select.orei_hdmi_matrix_output_4
+      - select.orei_hdmi_matrix_output_5
+      - select.orei_hdmi_matrix_output_6
+      - select.orei_hdmi_matrix_output_7
+      - select.orei_hdmi_matrix_output_8
 
   # One source button. Lights up when its output shows its input.
-  # Output 0 means every TV, so it lights up only when all 8 match.
+  # Output 0 means every TV, so it lights up only when they all match.
   orei_source_button:
     template: orei_sources
     variables:
       active: |
         [[[
-          const outs = variables.output === 0 ? [1,2,3,4,5,6,7,8] : [variables.output];
-          return outs.every(o => states['select.orei_hds808_output_' + o]?.attributes.input_id === variables.input);
+          const all = 'select.orei_hdmi_matrix_output_';
+          const outs = variables.output === 0
+            ? Object.keys(states).filter(id => id.startsWith(all))
+            : [all + variables.output];
+          return outs.length > 0 && outs.every(id => states[id]?.attributes.input_id === variables.input);
         ]]]
-    name: "[[[ return states['select.orei_hds808_output_1']?.attributes.options?.[variables.input - 1] || 'Input ' + variables.input ]]]"
+    name: "[[[ return states['select.orei_hdmi_matrix_output_1']?.attributes.options?.[variables.input - 1] || 'Input ' + variables.input ]]]"
     icon: "[[[ return variables.sources[variables.input].icon ]]]"
     show_state: false
     tap_action:
       action: perform-action
-      perform_action: orei_hds808.set_route
+      perform_action: orei_hdmi_matrix.set_route
       data:
         input_id: "[[[ return variables.input ]]]"
         output_id: "[[[ return variables.output ]]]"
     styles:
       card:
+        - display: "[[[ return variables.input > (states['select.orei_hdmi_matrix_output_1']?.attributes.options?.length ?? 8) ? 'none' : 'flex' ]]]"
         - height: 64px
         - padding: 6px 2px
         - border-radius: 12px
@@ -67,7 +73,7 @@ button_card_templates:
         - font-weight: 500
         - color: "[[[ return variables.active ? 'white' : 'var(--primary-text-color)' ]]]"
 
-  # One TV: a header showing the current source, then 8 source buttons.
+  # One TV: a header showing the current source, then the source buttons.
   orei_tv:
     template: orei_sources
     show_name: false
@@ -77,7 +83,7 @@ button_card_templates:
     custom_fields:
       hdr: |
         [[[
-          const tv = states['select.orei_hds808_output_' + variables.output];
+          const tv = states['select.orei_hdmi_matrix_output_' + variables.output];
           let name = 'All TVs', status = 'Switches every screen';
           if (variables.output !== 0) {
             name = tv?.attributes.output_name || 'Output ' + variables.output;

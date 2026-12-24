@@ -1,13 +1,13 @@
 {
-  "domain": "orei_hds808",
-  "name": "OREI HDS-808 HDMI Matrix",
+  "domain": "orei_hdmi_matrix",
+  "name": "OREI HDMI Matrix",
   "codeowners": ["@carolinaControl"],
   "config_flow": true,
   "documentation": "https://github.com/carolinaControl/py-orei-matrix",
   "integration_type": "device",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/carolinaControl/py-orei-matrix/issues",
-  "loggers": ["custom_components.orei_hds808"],
+  "loggers": ["custom_components.orei_hdmi_matrix"],
   "requirements": [],
   "version": "2.0.0"
 }

@@ -1,26 +1,40 @@
-"""TCP client for the OREI HDS-808. Has no Home Assistant dependencies."""
+"""TCP client for OREI matrices. No Home Assistant dependencies."""
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 import logging
 import re
+
+from .protocol import MODEL_NAMES, PROTOCOLS, Protocol, guess_size
 
 _LOGGER = logging.getLogger(__name__)
 
 CONNECT_TIMEOUT = 5
 REPLY_TIMEOUT = 2
-OUTPUTS = range(1, 9)
+IDLE_TIMEOUT = 0.5  # a reply of unknown length is over after this much silence
 
-# "HDMI out 1 video source HDMI 5"
-_ROUTE_RE = re.compile(r"HDMI out ([1-8]) video source HDMI ([1-8])", re.IGNORECASE)
 _POWER_RE = re.compile(r"power\s+(on|off)", re.IGNORECASE)
 
 
 class OreiError(Exception):
     """The matrix could not be reached, or did not do what was asked."""
+
+
+class UnknownMatrixError(OreiError):
+    """Something answered, but not with a command set we know."""
+
+
+@dataclass(frozen=True)
+class MatrixInfo:
+    """What detection found out."""
+
+    protocol: Protocol
+    model: str
+    inputs: int
+    outputs: int
 
 
 @dataclass(frozen=True)
@@ -38,17 +52,48 @@ class OreiClient:
     keeps polls and button presses from running at the same time.
     """
 
-    def __init__(self, host: str, port: int) -> None:
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        protocol: Protocol | None = None,
+        outputs: int = 8,
+    ) -> None:
         """Initialize the client."""
         self._host = host
         self._port = port
+        self._protocol = protocol
+        self._outputs = range(1, outputs + 1)
         self._lock = asyncio.Lock()
         self._reader: asyncio.StreamReader | None = None
         self._writer: asyncio.StreamWriter | None = None
         self._query_all = True
 
+    async def detect(self) -> MatrixInfo:
+        """Find the command set, model and size, and use them from now on."""
+        async with self._lock:
+            try:
+                for protocol in PROTOCOLS.values():
+                    for output in (0, 1):
+                        text = await self._command(protocol.query.format(output=output))
+                        if not (routes := protocol.parse(text)):
+                            continue
+                        model = _clean_model(await self._command(protocol.get_model))
+                        inputs, outputs = guess_size(model) or (0, 0)
+                        if output == 0:
+                            outputs = max(routes)  # it listed them all
+                        outputs = outputs or 8
+                        # The routes in use can only raise the number of inputs
+                        inputs = max(inputs or outputs, *routes.values())
+                        self._protocol = protocol
+                        self._outputs = range(1, outputs + 1)
+                        return MatrixInfo(protocol, model, inputs, outputs)
+                raise UnknownMatrixError("no reply to any known command")
+            finally:
+                await self._close()
+
     async def get_state(self) -> MatrixState:
-        """Read power and all 8 routes over a single connection."""
+        """Read power and every route over a single connection."""
         async with self._lock:
             try:
                 return await self._read_state()
@@ -60,8 +105,14 @@ class OreiClient:
         wanted = sorted(set(outputs))
         async with self._lock:
             try:
-                target = "0" if wanted == list(OUTPUTS) else " ".join(map(str, wanted))
-                await self._send_route(input_id, target, len(wanted))
+                if wanted == list(self._outputs):
+                    await self._send_route(input_id, "0", len(wanted))
+                elif self._protocol.multi:
+                    target = " ".join(map(str, wanted))
+                    await self._send_route(input_id, target, len(wanted))
+                else:
+                    for output in wanted:
+                        await self._send_route(input_id, str(output), 1)
                 state = await self._read_state()
 
                 # Retry anything that didn't switch, one output at a time
@@ -85,7 +136,8 @@ class OreiClient:
         async with self._lock:
             try:
                 reply = await self._command(
-                    f"power {word}", lambda text: _parse_power(text) is on
+                    self._protocol.power_on if on else self._protocol.power_off,
+                    lambda text: _parse_power(text) is on,
                 )
                 if _parse_power(reply) is on:
                     return
@@ -97,47 +149,55 @@ class OreiClient:
 
     async def _send_route(self, input_id: int, target: str, count: int) -> None:
         await self._command(
-            f"set input {input_id} to {target}",
-            lambda text: len(_ROUTE_RE.findall(text)) >= count,
+            self._protocol.route.format(input=input_id, output=target),
+            lambda text: len(self._protocol.parse(text)) >= count,
         )
 
     async def _read_power(self) -> bool | None:
         reply = await self._command(
-            "get power", lambda text: _parse_power(text) is not None
+            self._protocol.get_power, lambda text: _parse_power(text) is not None
         )
         return _parse_power(reply)
 
     async def _read_state(self) -> MatrixState:
+        parse, query = self._protocol.parse, self._protocol.query
         power = await self._read_power()
         routes: dict[int, int] = {}
         if self._query_all:
             reply = await self._command(
-                "get output 0 source", lambda text: len(_parse_routes(text)) == 8
+                query.format(output=0),
+                lambda text: len(parse(text)) >= len(self._outputs),
             )
-            routes = _parse_routes(reply)
+            routes = parse(reply)
             if not routes:
                 _LOGGER.debug("No reply to the all-outputs query, asking one by one")
 
         # Ask again for anything missing or garbled
-        missing = [output for output in OUTPUTS if output not in routes]
+        missing = [output for output in self._outputs if output not in routes]
         for output in missing:
             reply = await self._command(
-                f"get output {output} source",
-                lambda text, output=output: output in _parse_routes(text),
+                query.format(output=output),
+                lambda text, output=output: output in parse(text),
             )
-            if (source := _parse_routes(reply).get(output)) is None:
+            if (source := parse(reply).get(output)) is None:
                 if power is False:
                     # In standby it may not report routes
                     return MatrixState(power, routes)
                 raise OreiError(f"no usable reply for output {output}: {reply!r}")
             routes[output] = source
-        if len(missing) == len(OUTPUTS):
+        if len(missing) == len(self._outputs):
             # This firmware answers single queries only
             self._query_all = False
         return MatrixState(power, routes)
 
-    async def _command(self, command: str, done) -> str:
-        """Send a command and collect the reply until done(text) or a timeout."""
+    async def _command(
+        self, command: str, done: Callable[[str], bool] | None = None
+    ) -> str:
+        """Send a command and collect the reply.
+
+        Stops when done() accepts the lines received so far. Without done(),
+        stops when the matrix goes quiet.
+        """
         for attempt in (1, 2):
             fresh = self._writer is None
             await self._connect()
@@ -148,8 +208,10 @@ class OreiClient:
                 self._writer.write(f"{command}\r\n".encode("ascii"))
                 await self._writer.drain()
                 async with asyncio.timeout(REPLY_TIMEOUT):
-                    while not done(text):
-                        data = await self._reader.read(1024)
+                    while not (done and done(_whole_lines(text))):
+                        wait = IDLE_TIMEOUT if text and not done else None
+                        async with asyncio.timeout(wait):
+                            data = await self._reader.read(1024)
                         if not data:
                             closed = True
                             break
@@ -195,8 +257,18 @@ class OreiClient:
             pass
 
 
-def _parse_routes(text: str) -> dict[int, int]:
-    return {int(out): int(source) for out, source in _ROUTE_RE.findall(text)}
+def _whole_lines(text: str) -> str:
+    """Drop an unfinished last line, so that "input 16" is never read as 1."""
+    return text[: max(text.rfind("\n"), text.rfind("\r")) + 1]
+
+
+def _clean_model(text: str) -> str:
+    """Pick the model name out of a reply that may hold an echo or a prompt."""
+    for line in re.split(r"[\r\n]+", text):
+        line = line.strip(" >\ufffd")
+        if line and not line.endswith("!") and not re.match(r"E\d\d\b", line):
+            return MODEL_NAMES.get(line, line)[:40]
+    return ""
 
 
 def _parse_power(text: str) -> bool | None:

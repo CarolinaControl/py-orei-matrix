@@ -13,7 +13,14 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .client import MatrixState, OreiClient, OreiError
-from .const import DOMAIN, SCAN_INTERVAL
+from .const import (
+    CONF_INPUTS,
+    CONF_OUTPUTS,
+    CONF_PROTOCOL,
+    DOMAIN,
+    SCAN_INTERVAL,
+)
+from .protocol import PROTOCOLS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,7 +41,14 @@ class OreiCoordinator(DataUpdateCoordinator[MatrixState]):
             name=DOMAIN,
             update_interval=SCAN_INTERVAL,
         )
-        self.client = OreiClient(entry.data[CONF_HOST], entry.data[CONF_PORT])
+        self.inputs = range(1, entry.data[CONF_INPUTS] + 1)
+        self.outputs = range(1, entry.data[CONF_OUTPUTS] + 1)
+        self.client = OreiClient(
+            entry.data[CONF_HOST],
+            entry.data[CONF_PORT],
+            PROTOCOLS[entry.data[CONF_PROTOCOL]],
+            entry.data[CONF_OUTPUTS],
+        )
 
     async def _async_update_data(self) -> MatrixState:
         try:

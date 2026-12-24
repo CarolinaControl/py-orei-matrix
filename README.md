@@ -1,6 +1,6 @@
-# OREI HDS-808 HDMI Matrix for Home Assistant
+# OREI HDMI Matrix for Home Assistant
 
-Control the **OREI HDS-808 8x8 HDMI matrix** from Home Assistant over your network. No Pyscript, IR blasters or RS-232 adapters needed.
+Control an **OREI HDMI matrix** from Home Assistant over your network. No Pyscript, IR blasters or RS-232 adapters needed.
 
 ![HDMI dashboard with a card for each TV and the current source highlighted](images/dashboard-light.png)
 
@@ -12,21 +12,32 @@ Control the **OREI HDS-808 8x8 HDMI matrix** from Home Assistant over your netwo
 * **Front-panel and remote changes** show up within 30 seconds.
 * **A ready-made dashboard**, including a card that switches every TV at once.
 
+## Supported models
+
+The integration detects which commands your matrix uses, and how many inputs and outputs it has.
+
+| Models | Status |
+| --- | --- |
+| HDS-808 | **Tested** on a real matrix |
+| HDS-816 | Experimental, same commands as the HDS-808 |
+| UHD models, such as the UHD-808 and UHD-1616 | Experimental, written from the manuals |
+| BK models, such as the BK-404 and BK-808 | Experimental, written from the manuals |
+
+If you have an experimental model, please [open an issue](https://github.com/carolinaControl/py-orei-matrix/issues) to say whether it works. Include the model name and, if it doesn't, a debug log (see [Troubleshooting](#troubleshooting)).
+
 ## Requirements
 
-* An OREI HDS-808 connected by Ethernet, with a static IP or DHCP reservation.
+* An OREI matrix connected by Ethernet, with a static IP or DHCP reservation.
 * Home Assistant 2026.10 or newer.
-
-Other OREI models use different commands and won't work with this integration.
 
 ## Installation
 
 1.  In Home Assistant, open the **Marketplace** (HACS) and add `https://github.com/carolinaControl/py-orei-matrix` as a custom repository, type **Integration**.
-2.  Download **OREI HDS-808 HDMI Matrix** and restart Home Assistant.
-3.  Go to **Settings > Devices & services > Add integration** and pick **OREI HDS-808 HDMI Matrix**.
-4.  Enter the matrix's IP address, then name your sources and TVs.
+2.  Download **OREI HDMI Matrix** and restart Home Assistant.
+3.  Go to **Settings > Devices & services > Add integration** and pick **OREI HDMI Matrix**.
+4.  Enter the matrix's IP address, check the number of inputs and outputs it found, then name your sources and TVs.
 
-To install by hand, copy `custom_components/orei_hds808` into the `custom_components` folder of your Home Assistant config, then continue from the restart in step 2.
+To install by hand, copy `custom_components/orei_hdmi_matrix` into the `custom_components` folder of your Home Assistant config, then continue from the restart in step 2.
 
 To rename sources or TVs later, open the integration and choose **Configure**. If the matrix's address changes, choose **Reconfigure**.
 
@@ -34,8 +45,8 @@ To rename sources or TVs later, open the integration and choose **Configure**. I
 
 | Entity | What it does |
 | --- | --- |
-| `select.orei_hds808_output_1` to `_8` | The source each TV is showing. Pick another to switch. |
-| `switch.orei_hds808_power` | Turns the matrix on or off. |
+| `select.orei_hdmi_matrix_output_1`, `_2` and so on | The source each TV is showing. Pick another to switch. |
+| `switch.orei_hdmi_matrix_power` | Turns the matrix on or off. |
 
 Each picker also has `input_id`, `output_id` and `output_name` attributes for use in dashboards and templates.
 
@@ -46,15 +57,15 @@ Pick a source by name:
 ```yaml
 action: select.select_option
 target:
-  entity_id: select.orei_hds808_output_1
+  entity_id: select.orei_hdmi_matrix_output_1
 data:
   option: Game Console
 ```
 
-Or switch by number with `orei_hds808.set_route`, which can change several TVs at once:
+Or switch by number with `orei_hdmi_matrix.set_route`, which can change several TVs at once:
 
 ```yaml
-action: orei_hds808.set_route
+action: orei_hdmi_matrix.set_route
 data:
   input_id: 2
   output_id: [1, 3]   # one output, a list, or 0 for every output
@@ -70,7 +81,7 @@ data:
 2.  Go to **Settings > Dashboards > Add dashboard > New dashboard from scratch**, and open it.
 3.  Click the pencil, then the three-dot menu > **Raw configuration editor**. Replace everything there with the contents of the example file.
 
-The names in the screenshots are examples; yours come from the integration. In the file, choose an icon and color for each source, then arrange the TV cards by room:
+The names in the screenshots are examples; yours come from the integration. The cards hold up to 8 sources, and hide the buttons your matrix doesn't have. In the file, choose an icon and color for each source, then arrange the TV cards by room and delete any you don't need:
 
 ```yaml
 type: custom:button-card
@@ -86,14 +97,14 @@ To add it to a dashboard you already have, copy the `button_card_templates:` blo
 
 Version 1 was a Pyscript file, `orei_matrix.py`. After installing the integration:
 
-1.  In your automations, scripts and dashboards, replace `pyscript.orei_set_route` with `orei_hds808.set_route`. The fields are the same.
-2.  Replace `pyscript.orei_power` with `switch.turn_on` or `switch.turn_off` on `switch.orei_hds808_power`.
-3.  Replace `sensor.orei_output_1` to `_8` with `select.orei_hds808_output_1` to `_8`. The state is now the source's name; the number is in the `input_id` attribute.
+1.  In your automations, scripts and dashboards, replace `pyscript.orei_set_route` with `orei_hdmi_matrix.set_route`. The fields are the same.
+2.  Replace `pyscript.orei_power` with `switch.turn_on` or `switch.turn_off` on `switch.orei_hdmi_matrix_power`.
+3.  Replace `sensor.orei_output_1` to `_8` with `select.orei_hdmi_matrix_output_1` to `_8`. The state is now the source's name; the number is in the `input_id` attribute.
 4.  Delete `pyscript/orei_matrix.py` and reload Pyscript. Don't leave both running: the matrix can garble replies when two connections overlap.
 
 ## Troubleshooting
 
-* **"Could not get a reply from the matrix" during setup:** check the IP address, and that the port is 8000.
+* **"Could not get a reply from the matrix" during setup:** check the IP address and port. The default port is 8000; some models also answer on 23.
 * **The TVs show as unavailable:** Home Assistant can't reach the matrix. It keeps trying every 30 seconds.
 * **"Button-card template 'orei_tv' is missing":** the `button_card_templates:` block must be at the top level of the same dashboard's raw configuration, not inside a view or card.
 * **Anything else:** turn on debug logging on the integration's page. The log shows each command and the matrix's reply.

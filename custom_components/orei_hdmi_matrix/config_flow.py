@@ -12,12 +12,21 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
-from homeassistant.const import CONF_HOST, CONF_PORT
+from homeassistant.const import CONF_HOST, CONF_MODEL, CONF_PORT
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
 
-from .client import OreiClient, OreiError
-from .const import DEFAULT_PORT, DOMAIN, INPUT_KEY, OUTPUT_KEY, PORTS
+from .client import MatrixInfo, OreiClient, OreiError, UnknownMatrixError
+from .const import (
+    CONF_INPUTS,
+    CONF_OUTPUTS,
+    CONF_PROTOCOL,
+    DEFAULT_PORT,
+    DOMAIN,
+    INPUT_KEY,
+    MAX_PORTS,
+    OUTPUT_KEY,
+)
 from .coordinator import OreiConfigEntry
 
 
@@ -34,10 +43,13 @@ def _connection_schema(defaults: Mapping[str, Any]) -> vol.Schema:
     )
 
 
-def _names_schema(names: Mapping[str, Any]) -> vol.Schema:
+def _names_schema(data: Mapping[str, Any], names: Mapping[str, Any]) -> vol.Schema:
     fields = {}
-    for key, label in ((INPUT_KEY, "Input {}"), (OUTPUT_KEY, "Output {}")):
-        for port in PORTS:
+    for key, label, count in (
+        (INPUT_KEY, "Input {}", data[CONF_INPUTS]),
+        (OUTPUT_KEY, "Output {}", data[CONF_OUTPUTS]),
+    ):
+        for port in range(1, count + 1):
             name = key.format(port)
             default = names.get(name, label.format(port))
             fields[vol.Required(name, default=default)] = cv.string
@@ -49,21 +61,25 @@ def _clean_names(user_input: dict[str, str]) -> tuple[dict[str, str], dict[str, 
     names = {key: value.strip() for key, value in user_input.items()}
     errors = {key: "empty_name" for key, value in names.items() if not value}
     seen: set[str] = set()
-    for port in PORTS:
+    for key, value in names.items():
         # Source names are the picker's options, so each must be different
-        key = INPUT_KEY.format(port)
-        if names[key] and names[key].casefold() in seen:
+        if not value or not key.startswith(INPUT_KEY.format("")):
+            continue
+        if value.casefold() in seen:
             errors[key] = "duplicate_name"
-        seen.add(names[key].casefold())
+        seen.add(value.casefold())
     return names, errors
 
 
-async def _can_connect(user_input: dict[str, Any]) -> bool:
+async def _detect(user_input: dict[str, Any]) -> tuple[MatrixInfo | None, dict]:
+    """Return (what was found, errors)."""
+    client = OreiClient(user_input[CONF_HOST], user_input[CONF_PORT])
     try:
-        await OreiClient(user_input[CONF_HOST], user_input[CONF_PORT]).get_state()
+        return await client.detect(), {}
+    except UnknownMatrixError:
+        return None, {"base": "unknown_matrix"}
     except OreiError:
-        return False
-    return True
+        return None, {"base": "cannot_connect"}
 
 
 class OreiConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -73,7 +89,7 @@ class OreiConfigFlow(ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         """Initialize the flow."""
-        self._connection: dict[str, Any] = {}
+        self._data: dict[str, Any] = {}
 
     @staticmethod
     @callback
@@ -89,14 +105,38 @@ class OreiConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             user_input[CONF_HOST] = user_input[CONF_HOST].strip()
             self._async_abort_entries_match({CONF_HOST: user_input[CONF_HOST]})
-            if await _can_connect(user_input):
-                self._connection = user_input
-                return await self.async_step_names()
-            errors["base"] = "cannot_connect"
+            info, errors = await _detect(user_input)
+            if info:
+                self._data = user_input | {
+                    CONF_PROTOCOL: info.protocol.key,
+                    CONF_MODEL: info.model,
+                    CONF_INPUTS: info.inputs,
+                    CONF_OUTPUTS: info.outputs,
+                }
+                return await self.async_step_size()
         return self.async_show_form(
             step_id="user",
             data_schema=_connection_schema(user_input or {}),
             errors=errors,
+        )
+
+    async def async_step_size(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show what was found, and let the number of ports be corrected."""
+        if user_input is not None:
+            self._data |= user_input
+            return await self.async_step_names()
+        ports = vol.All(vol.Coerce(int), vol.Range(1, MAX_PORTS))
+        return self.async_show_form(
+            step_id="size",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(key, default=self._data[key]): ports
+                    for key in (CONF_INPUTS, CONF_OUTPUTS)
+                }
+            ),
+            description_placeholders={"model": self._data[CONF_MODEL] or "OREI matrix"},
         )
 
     async def async_step_names(
@@ -108,10 +148,14 @@ class OreiConfigFlow(ConfigFlow, domain=DOMAIN):
             names, errors = _clean_names(user_input)
             if not errors:
                 return self.async_create_entry(
-                    title="OREI HDS-808", data=self._connection, options=names
+                    title=f"OREI {self._data[CONF_MODEL] or 'HDMI matrix'}",
+                    data=self._data,
+                    options=names,
                 )
         return self.async_show_form(
-            step_id="names", data_schema=_names_schema(user_input or {}), errors=errors
+            step_id="names",
+            data_schema=_names_schema(self._data, user_input or {}),
+            errors=errors,
         )
 
     async def async_step_reconfigure(
@@ -124,9 +168,12 @@ class OreiConfigFlow(ConfigFlow, domain=DOMAIN):
             user_input[CONF_HOST] = user_input[CONF_HOST].strip()
             if user_input[CONF_HOST] != entry.data[CONF_HOST]:
                 self._async_abort_entries_match({CONF_HOST: user_input[CONF_HOST]})
-            if await _can_connect(user_input):
-                return self.async_update_reload_and_abort(entry, data=user_input)
-            errors["base"] = "cannot_connect"
+            info, errors = await _detect(user_input)
+            if info:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates=user_input | {CONF_PROTOCOL: info.protocol.key},
+                )
         return self.async_show_form(
             step_id="reconfigure",
             data_schema=_connection_schema(user_input or entry.data),
@@ -148,6 +195,8 @@ class OreiOptionsFlow(OptionsFlowWithReload):
                 return self.async_create_entry(data=names)
         return self.async_show_form(
             step_id="init",
-            data_schema=_names_schema(user_input or self.config_entry.options),
+            data_schema=_names_schema(
+                self.config_entry.data, user_input or self.config_entry.options
+            ),
             errors=errors,
         )

@@ -1,5 +1,6 @@
 """Shared entity code."""
 
+from homeassistant.const import CONF_MODEL
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -20,6 +21,6 @@ class OreiEntity(CoordinatorEntity[OreiCoordinator]):
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, entry_id)},
             manufacturer="OREI",
-            model="HDS-808",
+            model=coordinator.config_entry.data.get(CONF_MODEL) or None,
             name="HDMI Matrix",
         )

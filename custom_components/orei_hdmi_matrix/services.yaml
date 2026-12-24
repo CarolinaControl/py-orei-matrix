@@ -4,7 +4,7 @@ set_route:
       required: true
       example: 2
       selector:
-        number: { min: 1, max: 8, mode: box }
+        number: { min: 1, max: 32, mode: box }
     output_id:
       required: true
       example: "[1, 2]"
@@ -14,4 +14,4 @@ set_route:
       required: false
       selector:
         config_entry:
-          integration: orei_hds808
+          integration: orei_hdmi_matrix

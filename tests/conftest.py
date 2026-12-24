@@ -1,15 +1,17 @@
-"""A fake HDS-808 on a local port."""
+"""A fake matrix on a local port."""
 
 import asyncio
+import re
 
 import pytest
 
-from custom_components.orei_hds808 import client as client_module
+from custom_components.orei_hdmi_matrix import client as client_module
 
 
 @pytest.fixture(autouse=True)
 def _setup(enable_custom_integrations, socket_enabled, monkeypatch):
     monkeypatch.setattr(client_module, "REPLY_TIMEOUT", 0.15)
+    monkeypatch.setattr(client_module, "IDLE_TIMEOUT", 0.05)
     monkeypatch.setattr(client_module, "CONNECT_TIMEOUT", 0.5)
 
 
@@ -50,8 +52,12 @@ class FakeMatrix:
 
     def reply(self, command):
         words = command.split()
+        if command.endswith("!"):
+            return b""
         lines = []
-        if command == "get power":
+        if command == "get model":
+            lines = ["HDP-MX988H"]
+        elif command == "get power":
             lines = [f"Power {'on' if self.power else 'off'}"]
         elif words[0] == "power":
             self.power = words[1] == "on"
@@ -78,6 +84,57 @@ class FakeMatrix:
             self.garble_once = False
             data = data.replace(b"out 8 video", b"out 8 \xa5ideo")
         return data
+
+
+class BangMatrix(FakeMatrix):
+    """A model whose commands end in "!". Text without one stays buffered."""
+
+    def __init__(self, inputs, outputs, bk=False, model="8x8 HDMI2.1 Matrix"):
+        super().__init__()
+        self.inputs, self.outputs, self.bk, self.model = inputs, outputs, bk, model
+        self.routes = {o: 1 for o in range(1, outputs + 1)}
+
+    async def handle(self, reader, writer):
+        self.connections += 1
+        buffer = ""
+        while data := await reader.read(1024):
+            buffer += data.decode()
+            while "!" in buffer:
+                command, _, buffer = buffer.partition("!")
+                command = command.strip("\r\n")
+                self.commands.append(command)
+                writer.write(self.reply(command))
+                await writer.drain()
+        writer.close()
+
+    def reply(self, command):
+        if self.bk:
+            route, query = (
+                r"s output (\d+) in source (\d+)",
+                r"r output (\d+) in source",
+            )
+            power, line = r"power ([01])", "output{o}->input{i}"
+        else:
+            route, query = r"s in (\d+) av out (\d+)", r"r av out (\d+)"
+            power, line = r"s power ([01])", "input {i} -> output {o}"
+        if command == "r type":
+            lines = [self.model]
+        elif command == "r power":
+            lines = [f"power {'on' if self.power else 'off'}"]
+        elif match := re.fullmatch(power, command):
+            self.power = match[1] == "1"
+            lines = [f"power {'on' if self.power else 'off'}"]
+        elif match := re.fullmatch(route, command) or re.fullmatch(query, command):
+            numbers = [int(n) for n in match.groups()]
+            out = numbers[0] if self.bk else numbers[-1]
+            outs = list(self.routes) if out == 0 else [out]
+            if len(numbers) == 2:
+                for o in outs:
+                    self.routes[o] = numbers[1] if self.bk else numbers[0]
+            lines = [line.format(o=o, i=self.routes[o]) for o in outs]
+        else:
+            lines = ["E00"]
+        return ("\r\n".join(lines) + "\r\n").encode()
 
 
 @pytest.fixture
