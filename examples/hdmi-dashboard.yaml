@@ -1,33 +1,31 @@
-# HDMI matrix dashboard for the OREI HDS-808
-# Needs: orei_matrix.py running in Pyscript, and button-card from HACS
-# (https://github.com/custom-cards/button-card)
+# HDMI matrix dashboard for the OREI HDS-808 integration
+# Needs button-card from HACS: https://github.com/custom-cards/button-card
 #
-# Edit two things:
-#   1. "sources" below: the name, icon and color of each input
-#   2. the TV cards at the bottom: the name and icon of each output
+# Source and TV names come from the integration (Settings > Devices & services
+# > OREI HDS-808 > Configure). Here you only pick the icons and colors.
 
 button_card_templates:
-  # ---- 1. YOUR SOURCES (matrix inputs 1-8) ----
+  # Icon and color of each matrix input
   orei_sources:
     variables:
       sources:
-        1: { name: Streaming Box, icon: mdi:cast, color: "#3b82f6" }
-        2: { name: Game Console, icon: mdi:controller, color: "#0d9488" }
-        3: { name: Blu-ray, icon: mdi:disc-player, color: "#9333ea" }
-        4: { name: Media PC, icon: mdi:laptop, color: "#c2570c" }
-        5: { name: Cable Box, icon: mdi:television-box, color: "#dc2626" }
-        6: { name: Aux 1, icon: mdi:hdmi-port, color: "#64748b" }
-        7: { name: Aux 2, icon: mdi:hdmi-port, color: "#64748b" }
-        8: { name: Aux 3, icon: mdi:hdmi-port, color: "#64748b" }
+        1: { icon: mdi:cast, color: "#3b82f6" }
+        2: { icon: mdi:controller, color: "#0d9488" }
+        3: { icon: mdi:disc-player, color: "#9333ea" }
+        4: { icon: mdi:laptop, color: "#c2570c" }
+        5: { icon: mdi:television-box, color: "#dc2626" }
+        6: { icon: mdi:hdmi-port, color: "#64748b" }
+        7: { icon: mdi:hdmi-port, color: "#64748b" }
+        8: { icon: mdi:hdmi-port, color: "#64748b" }
     triggers_update:
-      - sensor.orei_output_1
-      - sensor.orei_output_2
-      - sensor.orei_output_3
-      - sensor.orei_output_4
-      - sensor.orei_output_5
-      - sensor.orei_output_6
-      - sensor.orei_output_7
-      - sensor.orei_output_8
+      - select.orei_hds808_output_1
+      - select.orei_hds808_output_2
+      - select.orei_hds808_output_3
+      - select.orei_hds808_output_4
+      - select.orei_hds808_output_5
+      - select.orei_hds808_output_6
+      - select.orei_hds808_output_7
+      - select.orei_hds808_output_8
 
   # One source button. Lights up when its output shows its input.
   # Output 0 means every TV, so it lights up only when all 8 match.
@@ -37,14 +35,14 @@ button_card_templates:
       active: |
         [[[
           const outs = variables.output === 0 ? [1,2,3,4,5,6,7,8] : [variables.output];
-          return outs.every(o => states['sensor.orei_output_' + o]?.state === 'input_' + variables.input);
+          return outs.every(o => states['select.orei_hds808_output_' + o]?.attributes.input_id === variables.input);
         ]]]
-    name: "[[[ return variables.sources[variables.input].name ]]]"
+    name: "[[[ return states['select.orei_hds808_output_1']?.attributes.options?.[variables.input - 1] || 'Input ' + variables.input ]]]"
     icon: "[[[ return variables.sources[variables.input].icon ]]]"
     show_state: false
     tap_action:
       action: perform-action
-      perform_action: pyscript.orei_set_route
+      perform_action: orei_hds808.set_route
       data:
         input_id: "[[[ return variables.input ]]]"
         output_id: "[[[ return variables.output ]]]"
@@ -79,17 +77,18 @@ button_card_templates:
     custom_fields:
       hdr: |
         [[[
-          let status = 'Switches every screen at once';
+          const tv = states['select.orei_hds808_output_' + variables.output];
+          let name = 'All TVs', status = 'Switches every screen';
           if (variables.output !== 0) {
-            const now = states['sensor.orei_output_' + variables.output]?.state || '';
-            const src = variables.sources[now.replace('input_', '')];
+            name = tv?.attributes.output_name || 'Output ' + variables.output;
+            const src = variables.sources[tv?.attributes.input_id];
             status = src
-              ? `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${src.color}"></span>${src.name}`
-              : 'Unknown';
+              ? `<span style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:${src.color}"></span>${tv.state}`
+              : 'Unavailable';
           }
           return `<div style="display:flex;align-items:center;gap:8px;padding:0 2px 2px">
             <ha-icon icon="${variables.tv_icon}" style="--mdc-icon-size:20px;color:var(--secondary-text-color)"></ha-icon>
-            <span style="flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis">${variables.tv}</span>
+            <span style="flex:1;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis">${name}</span>
             <span style="font-size:13px;color:var(--secondary-text-color)">${status}</span>
           </div>`;
         ]]]
@@ -123,16 +122,6 @@ button_card_templates:
         s8: [{ width: 100% }]
     grid_options: { columns: full, rows: auto }
 
-  # Same card with all 8 buttons in one row, for the wide "All TVs" bar.
-  orei_tv_wide:
-    template: orei_tv
-    styles:
-      grid:
-        - grid-template-areas: '"hdr hdr hdr hdr hdr hdr hdr hdr" "s1 s2 s3 s4 s5 s6 s7 s8"'
-        - grid-template-columns: repeat(8, minmax(0, 1fr))
-        - grid-template-rows: auto auto
-
-# ---- 2. YOUR TVS (matrix outputs 1-8) ----
 views:
   - title: HDMI
     path: hdmi
@@ -141,41 +130,39 @@ views:
     max_columns: 3
     sections:
       - type: grid
-        column_span: 3
-        cards:
-          - type: custom:button-card
-            template: orei_tv_wide
-            variables: { output: 0, tv: All TVs, tv_icon: mdi:television-classic }
-      - type: grid
         cards:
           - { type: heading, heading: Main Floor, icon: mdi:home-floor-1 }
           - type: custom:button-card
             template: orei_tv
-            variables: { output: 1, tv: Living Room TV, tv_icon: mdi:sofa }
+            variables: { output: 1, tv_icon: mdi:sofa }
           - type: custom:button-card
             template: orei_tv
-            variables: { output: 2, tv: Kitchen TV, tv_icon: mdi:countertop }
+            variables: { output: 2, tv_icon: mdi:countertop }
           - type: custom:button-card
             template: orei_tv
-            variables: { output: 3, tv: Dining Room TV, tv_icon: mdi:silverware-fork-knife }
+            variables: { output: 3, tv_icon: mdi:silverware-fork-knife }
       - type: grid
         cards:
           - { type: heading, heading: Upstairs, icon: mdi:home-floor-2 }
           - type: custom:button-card
             template: orei_tv
-            variables: { output: 4, tv: Bedroom TV, tv_icon: mdi:bed }
+            variables: { output: 4, tv_icon: mdi:bed }
           - type: custom:button-card
             template: orei_tv
-            variables: { output: 5, tv: Guest Room TV, tv_icon: mdi:bed-outline }
+            variables: { output: 5, tv_icon: mdi:bed-outline }
           - type: custom:button-card
             template: orei_tv
-            variables: { output: 6, tv: Office TV, tv_icon: mdi:desk }
+            variables: { output: 6, tv_icon: mdi:desk }
       - type: grid
         cards:
           - { type: heading, heading: Basement & Patio, icon: mdi:home-floor-b }
           - type: custom:button-card
             template: orei_tv
-            variables: { output: 7, tv: Projector, tv_icon: mdi:projector }
+            variables: { output: 7, tv_icon: mdi:projector }
           - type: custom:button-card
             template: orei_tv
-            variables: { output: 8, tv: Patio TV, tv_icon: mdi:tree }
+            variables: { output: 8, tv_icon: mdi:tree }
+          # Output 0 switches every TV
+          - type: custom:button-card
+            template: orei_tv
+            variables: { output: 0, tv_icon: mdi:television-classic }

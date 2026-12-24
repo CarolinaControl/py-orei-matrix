@@ -1,0 +1,117 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to the matrix",
+        "data": {
+          "host": "IP address",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "The matrix's address on your network. Give it a static IP so it doesn't change.",
+          "port": "8000 unless you changed it on the matrix."
+        }
+      },
+      "names": {
+        "title": "Name your sources and TVs",
+        "description": "You can change these later with Configure.",
+        "data": {
+          "input_1": "Input 1 (source)",
+          "input_2": "Input 2 (source)",
+          "input_3": "Input 3 (source)",
+          "input_4": "Input 4 (source)",
+          "input_5": "Input 5 (source)",
+          "input_6": "Input 6 (source)",
+          "input_7": "Input 7 (source)",
+          "input_8": "Input 8 (source)",
+          "output_1": "Output 1 (TV)",
+          "output_2": "Output 2 (TV)",
+          "output_3": "Output 3 (TV)",
+          "output_4": "Output 4 (TV)",
+          "output_5": "Output 5 (TV)",
+          "output_6": "Output 6 (TV)",
+          "output_7": "Output 7 (TV)",
+          "output_8": "Output 8 (TV)"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the matrix's address",
+        "data": {
+          "host": "IP address",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "The matrix's address on your network. Give it a static IP so it doesn't change.",
+          "port": "8000 unless you changed it on the matrix."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not get a reply from the matrix. Check the address, and that it is on and connected to your network.",
+      "empty_name": "Enter a name.",
+      "duplicate_name": "Each source needs a different name."
+    },
+    "abort": {
+      "already_configured": "This matrix is already set up.",
+      "reconfigure_successful": "The address was updated."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Name your sources and TVs",
+        "description": "Automations that pick a source by name need updating if you rename it.",
+        "data": {
+          "input_1": "Input 1 (source)",
+          "input_2": "Input 2 (source)",
+          "input_3": "Input 3 (source)",
+          "input_4": "Input 4 (source)",
+          "input_5": "Input 5 (source)",
+          "input_6": "Input 6 (source)",
+          "input_7": "Input 7 (source)",
+          "input_8": "Input 8 (source)",
+          "output_1": "Output 1 (TV)",
+          "output_2": "Output 2 (TV)",
+          "output_3": "Output 3 (TV)",
+          "output_4": "Output 4 (TV)",
+          "output_5": "Output 5 (TV)",
+          "output_6": "Output 6 (TV)",
+          "output_7": "Output 7 (TV)",
+          "output_8": "Output 8 (TV)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not get a reply from the matrix. Check the address, and that it is on and connected to your network.",
+      "empty_name": "Enter a name.",
+      "duplicate_name": "Each source needs a different name."
+    }
+  },
+  "entity": {
+    "switch": {
+      "power": {
+        "name": "Power"
+      }
+    }
+  },
+  "services": {
+    "set_route": {
+      "name": "Set route",
+      "description": "Sends one source to one or more TVs.",
+      "fields": {
+        "input_id": {
+          "name": "Input",
+          "description": "The matrix input, 1 to 8."
+        },
+        "output_id": {
+          "name": "Output",
+          "description": "The matrix output, 1 to 8. Use 0 for every output, or a list such as [1, 2]."
+        },
+        "config_entry_id": {
+          "name": "Matrix",
+          "description": "Only needed if you have more than one matrix."
+        }
+      }
+    }
+  }
+}

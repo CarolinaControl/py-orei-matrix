@@ -1,0 +1,7 @@
+{
+  "entity": {
+    "select": { "output": { "default": "mdi:television" } },
+    "switch": { "power": { "default": "mdi:power" } }
+  },
+  "services": { "set_route": { "service": "mdi:video-input-hdmi" } }
+}

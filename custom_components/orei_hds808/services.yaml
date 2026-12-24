@@ -1,0 +1,17 @@
+set_route:
+  fields:
+    input_id:
+      required: true
+      example: 2
+      selector:
+        number: { min: 1, max: 8, mode: box }
+    output_id:
+      required: true
+      example: "[1, 2]"
+      selector:
+        object:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: orei_hds808
